@@ -4,6 +4,7 @@
 
 - [تدقيق الشاشات والأدوار ومراجعة ما قبل الإطلاق](docs/UX-AUDIT.md)
 - [مراحل ربط الهاتف والمنصات](docs/INTEGRATIONS.md)
+- [نشر واجهة الويب على Vercel](docs/VERCEL.md)
 - [تجهيز الاستضافة وبدء اختبارات التكامل](deployment/PRODUCTION.md)
 - [معرض الشاشات](docs/screens/index.html) و[تقرير التحقق](docs/VERIFICATION.md)
 
