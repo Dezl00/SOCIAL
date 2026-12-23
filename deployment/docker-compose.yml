@@ -1,0 +1,23 @@
+services:
+  nasaq:
+    build:
+      context: ..
+      dockerfile: deployment/Dockerfile
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: 4173
+      LOCAL_OTP: "0"
+      DATABASE_PATH: /data/nasaq.sqlite
+      WHYSMS_TOKEN: ${WHYSMS_TOKEN:?Set WHYSMS_TOKEN in the host secrets store}
+      WHYSMS_SENDER_ID: ${WHYSMS_SENDER_ID:?Set the approved sender ID in the host secrets store}
+      WHYSMS_OTP_TEMPLATE: ${WHYSMS_OTP_TEMPLATE:-رمز التحقق الخاص بك هو {code}. صالح لمدة 5 دقائق. لا تشاركه مع أحد.}
+      WHYSMS_DLT_TEMPLATE_ID: ${WHYSMS_DLT_TEMPLATE_ID:-}
+    ports:
+      - "127.0.0.1:4173:4173"
+    volumes:
+      - nasaq_data:/data
+
+volumes:
+  nasaq_data:

@@ -1,0 +1,41 @@
+name: nasaq
+description: Multi-workspace social publishing and inbox
+publish_to: none
+version: 0.1.0+1
+environment:
+  sdk: ^3.11.0
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  intl: ^0.20.2
+  connectivity_plus: ^7.0.0
+  file_picker: ^11.0.0
+  http: ^1.6.0
+  local_auth: ^3.0.0
+  flutter_secure_storage: ^10.0.0
+  shared_preferences: ^2.5.0
+  lucide_icons_flutter: ^3.1.0
+  font_awesome_flutter: ^11.0.0
+  url_launcher: ^6.3.3
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/photos/
+    - assets/fonts/OFL.txt
+  fonts:
+    - family: Plex
+      fonts:
+        - asset: assets/fonts/IBMPlexSansArabic-Regular.ttf
+        - asset: assets/fonts/IBMPlexSansArabic-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/IBMPlexSansArabic-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/IBMPlexSansArabic-Bold.ttf
+          weight: 700
+

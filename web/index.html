@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <base href="$FLUTTER_BASE_HREF">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#00765e">
+  <meta name="description" content="نسق لإدارة حسابات التواصل الاجتماعي والنشر والرسائل وفريق العمل.">
+  <link rel="icon" href="favicon.png">
+  <link rel="apple-touch-icon" href="icons/Icon-192.png">
+  <link rel="manifest" href="manifest.json">
+  <title>نسق • Nasaq</title>
+  <style>body{margin:0;background:white} @media(prefers-color-scheme:dark){body{background:black}}</style>
+</head>
+<body>
+  <script>
+    if('serviceWorker' in navigator && location.protocol !== 'file:'){
+      navigator.serviceWorker.register('offline.js').catch(()=>{});
+    }
+  </script>
+  <script src="flutter_bootstrap.js" async></script>
+</body>
+</html>

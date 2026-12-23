@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>نسق | مراجعة الشاشات</title>
+<style>
+@font-face{font-family:Plex;src:url(../../assets/fonts/IBMPlexSansArabic-Regular.ttf)}
+@font-face{font-family:Plex;src:url(../../assets/fonts/IBMPlexSansArabic-Bold.ttf);font-weight:700}
+body{background:#fff;color:#142132;font:16px Plex, sans-serif;margin:0 auto;max-width:1560px;padding:1rem 4%}
+header,nav,main{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+header{justify-content:space-between}header strong{font-size:1.55rem;color:#00765e}p{color:#637083}
+button,a{font:inherit;background:none;border:1px solid #dee5e7;color:#142132;border-radius:12px;padding:8px 14px;cursor:pointer;text-decoration:none}
+button[aria-pressed=true]{color:#00765e;background:#e8f5ef;border-color:#00765e}
+main{margin:2rem 0;align-items:flex-start;gap:1.6rem}
+figure{margin:0;flex:1;min-width:min(100%,260px)}
+figure+figure{flex:3;min-width:min(100%,580px)}
+figure a{display:block; padding:0;overflow:hidden}
+img{width:100%;display:block}figcaption{padding:0 0 12px;color:#637083}
+@media(max-width:960px){figure:first-child{flex:initial;width:min(100%,390px)}}
+</style>
+<header><strong>نَسَق &nbsp; / &nbsp; مراجعة الواجهات</strong><a href="http://127.0.0.1:4173/?demo=1">فتح التجربة المحلية</a></header>
+<p>لقطات من تطبيق Flutter ببيانات توضيحية. اختر القسم واضغط على الصورة لعرضها بالحجم الكامل.</p>
+<nav aria-label="الأقسام"></nav>
+<main><figure><figcaption>الهاتف</figcaption><a><img alt="شاشة الهاتف"></a></figure>
+<figure><figcaption>الويب</figcaption><a><img alt="شاشة الويب"></a></figure></main>
+<script>
+const labels=['الرئيسية','الدخول','المنشورات','المحرر','تفاصيل المنشور','التقويم','الوارد','الرد','المكتبة','الحسابات','خطوات الربط','الفريق','دعوة عضو','الإشعارات','التحليلات','الإعدادات','الإنجليزية والداكن']
+const pages=['overview','sign-in','screen-1','editor','details','screen-2','screen-3','conversation','screen-5','screen-6','connect','screen-7','invite','alerts','report','screen-8','overview']
+labels.forEach((label,i)=>{
+ const b=document.createElement('button')
+ b.textContent=label
+ b.onclick=()=>{
+ document.querySelectorAll('button').forEach(v=>v.setAttribute('aria-pressed',v===b))
+ document.querySelectorAll('img').forEach((image,j)=>{
+ const name=pages[i]+'-'+(j?1440:390)+'-'+(i===16?'en':'ar')+'.png'
+ image.alt=label+(j?' على الويب':' على الهاتف')
+ image.src=name
+ image.parentElement.href=name
+ })
+ }
+ document.querySelector('nav').append(b)
+})
+document.querySelector('button').click()
+</script>
+</html>
+
