@@ -1,0 +1,11 @@
+{
+  "name": "nasaq-server",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "db:migrate": "node tool/migrate-db.mjs"
+  },
+  "dependencies": {
+    "@neondatabase/serverless": "^1.2.2"
+  }
+}

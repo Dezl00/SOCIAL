@@ -54,4 +54,5 @@ server/*.sqlite*
 # Local archives and development settings
 /*.zip
 android/local.properties
+node_modules/
 
