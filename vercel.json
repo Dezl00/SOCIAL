@@ -2,5 +2,12 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
   "buildCommand": "node tool/vercel-build.mjs",
-  "outputDirectory": "vercel-web"
+  "outputDirectory": "vercel-web",
+  "rewrites": [
+    { "source": "/health", "destination": "/api/health" },
+    { "source": "/meta/:action", "destination": "/api/meta/:action" },
+    { "source": "/privacy", "destination": "/privacy.html" },
+    { "source": "/data-deletion", "destination": "/data-deletion.html" },
+    { "source": "/terms", "destination": "/terms.html" }
+  ]
 }

@@ -104,6 +104,14 @@ class _InboxState extends State<Inbox> {
           ),
       ]),
       gap,
+      if (!app.demo && app.list('accounts').isNotEmpty) ...[
+        btn(
+          tr('تحديث الرسائل والتعليقات', 'Sync messages & comments'),
+          () => app.call('inbox_sync'),
+          icon: I.refreshCw,
+        ),
+        s8,
+      ],
       if (results.isEmpty)
         emptyState(
           I.inbox,
@@ -129,9 +137,16 @@ void conversation(RowData c) {
   final comment = c['comment'] == true;
   panel(c['name'], (ctx, set) {
     final thread = rows(c['messages']);
-    void send() {
+    Future<void> send() async {
       final s = reply.text.trim();
       if (s.isEmpty) return;
+      if (!app.demo) {
+        final ok = await app.call('reply', {'chatId': c['id'], 'text': s});
+        if (!ok) return;
+        reply.clear();
+        set(() {});
+        return;
+      }
       thread.add({
         'body': s,
         'own': true,

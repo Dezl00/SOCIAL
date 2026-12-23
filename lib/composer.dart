@@ -99,7 +99,38 @@ class _ComposeState extends State<Compose> {
         );
         return;
       }
-      if (!app.demo) return;
+      if (!app.demo) {
+        if (state != 'live' && state != 'scheduled') {
+          warn(
+            tr(
+              'المراجعة غير متاحة بعد للحسابات المتصلة',
+              'Review is not available for live accounts yet',
+            ),
+          );
+          return;
+        }
+        if (state == 'scheduled' &&
+            (due == null || !due!.isAfter(DateTime.now()))) {
+          warn(tr('اختر موعدًا في المستقبل', 'Select a future time'));
+          return;
+        }
+        final ok = await app.call('publish', {
+          'text': caption,
+          'accountIds': ids,
+          if (state == 'scheduled' && due != null)
+            'scheduledTime': due!.toUtc().toIso8601String(),
+        });
+        if (ok && mounted) {
+          Navigator.pop(context);
+          app.go(1);
+          toast(
+            state == 'scheduled'
+                ? tr('تمت جدولة المنشور بنجاح', 'Post scheduled successfully')
+                : tr('تم النشر بنجاح', 'Published successfully'),
+          );
+        }
+        return;
+      }
       if (ids.any((id) => app.account(id)['type'] == 'instagram') &&
           image == null) {
         warn(tr('إنستجرام يحتاج صورة', 'Instagram needs a photo'));

@@ -1,5 +1,5 @@
 // Cache only packaged application assets. Never cache API or authenticated traffic.
-const version='nasaq-shell-v5'
+const version='nasaq-shell-v7'
 const root=new URL('./',self.registration.scope)
 const precache=['./','index.html','flutter_bootstrap.js','main.dart.js','assets/FontManifest.json','assets/AssetManifest.bin.json',
 'canvaskit/canvaskit.js','canvaskit/canvaskit.wasm','canvaskit/chromium/canvaskit.js','canvaskit/chromium/canvaskit.wasm',

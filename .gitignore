@@ -56,3 +56,5 @@ server/*.sqlite*
 android/local.properties
 node_modules/
 
+.vercel
+.env*

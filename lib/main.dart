@@ -306,6 +306,10 @@ class Store extends ChangeNotifier {
           'Workspace changed. Check sync in settings.',
         ),
         'denied' => tr('ليست لديك صلاحية', 'Permission denied'),
+        'publish_failed' => tr(
+          'تعذّر النشر على المنصة. تأكد من صلاحيات الصفحة ثم أعد المحاولة.',
+          'Could not publish to the platform. Check page permissions and try again.',
+        ),
         'invalid' => tr('راجع البيانات المدخلة', 'Check your input'),
         _ => tr('تعذّر الاتصال بالخادم', 'Could not reach the server'),
       });
