@@ -124,12 +124,12 @@ export class MetaOAuth {
  }
  messagePage(title,message,href='/') {return this.page(title,`<h1>${escape(title)}</h1><p>${escape(message)}</p><a href="${escape(href)}">العودة إلى نسق</a>`)}
  page(title,body) {return `<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${escape(title)} · نسق</title><style>body{font-family:Arial,sans-serif;max-width:560px;margin:12vh auto;padding:24px;color:#151515;background:#fff}button{display:block;width:100%;margin:12px 0;padding:16px;border:1px solid #ddd;background:#fff;border-radius:12px;font:inherit;cursor:pointer}a{color:#006a52}</style><main>${body}</main></html>`}
- select({state,accountId,store}) {
+ async select({state,accountId,store,getWorkspace}) {
   const flow=this.db.prepare('SELECT * FROM meta_flows WHERE state_hash=? AND expires>? AND candidates IS NOT NULL').get(digest(state).toString('hex'),this.now())
   if(!flow||this.db.prepare('SELECT 1 FROM sessions WHERE id=? AND phone=? AND expires>?').get(flow.session_id,flow.phone,this.now())==null)throw new Error('meta_expired')
-  const row=this.db.prepare('SELECT payload FROM spaces WHERE id=?').get(flow.space_id)
-  if(!row)throw new Error('meta_expired')
-  const workspace=JSON.parse(row.payload),member=workspace.members.find(item=>item.phone===flow.phone&&!item.pending)
+  const workspace=await getWorkspace(flow.space_id)
+  if(!workspace)throw new Error('meta_expired')
+  const member=workspace.members.find(item=>item.phone===flow.phone&&!item.pending)
   if(!member||!['owner','admin'].includes(member.role))throw new Error('meta_denied')
   if(!/^\d{1,32}$/.test(accountId))throw new Error('invalid')
   const candidates=JSON.parse(this.open(flow.candidates))
@@ -154,7 +154,7 @@ export class MetaOAuth {
     .run(workspace.id,account.type,account.remoteId,this.seal(accessToken),expiry)
   }
   workspace.rev++
-  store(workspace)
+  await store(workspace)
   this.db.prepare('DELETE FROM meta_flows WHERE state_hash=?').run(flow.state_hash)
    this.db.exec('COMMIT')
   } catch(error) {

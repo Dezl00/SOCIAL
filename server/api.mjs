@@ -1,5 +1,6 @@
 import { createDelivery, readSettings, SmsUnavailable } from './whysms.mjs'
 import { MetaOAuth } from './meta.mjs'
+import { createBusinessStore, createLocalBusinessStore } from './business-store.mjs'
 import { createServer } from 'node:http'
 import { DatabaseSync } from 'node:sqlite'
 import { randomInt, randomUUID, randomBytes, createHash } from 'node:crypto'
@@ -21,9 +22,10 @@ function serve(res,path){
  res.writeHead(200,{'Content-Type':mime[extname(file)]||'application/octet-stream','Cache-Control':'no-cache'})
  createReadStream(file).pipe(res)
 }
-export function api({path=':memory:',send=createDelivery(),ttl=300000,metaConfig=process.env,metaFetch=globalThis.fetch}={}){
+export function api({path=':memory:',send=createDelivery(),ttl=300000,metaConfig=process.env,metaFetch=globalThis.fetch,databaseUrl}={}){
  const db=new DatabaseSync(path)
  db.exec('PRAGMA journal_mode=WAL;CREATE TABLE IF NOT EXISTS spaces(id TEXT PRIMARY KEY,payload TEXT);CREATE TABLE IF NOT EXISTS sessions(id TEXT PRIMARY KEY,phone TEXT,expires INT);CREATE TABLE IF NOT EXISTS users(phone TEXT PRIMARY KEY,name TEXT);')
+ const spaces=databaseUrl?createBusinessStore(databaseUrl):createLocalBusinessStore(db)
  const meta=new MetaOAuth({db,env:metaConfig,request:metaFetch})
  const otp=new Map(), counts=new Map()
  function rate(key,max){
@@ -37,10 +39,10 @@ export function api({path=':memory:',send=createDelivery(),ttl=300000,metaConfig
  for(const [k,v] of otp)if(v.exp<now())otp.delete(k)
  db.prepare('delete from sessions where expires<=?').run(now())
  },60000).unref()
- function list(phone){
+ async function list(phone){
  const data={name:db.prepare('select name from users where phone=?').get(phone)?.name??'',spaces:[],invites:[]}
- for(const row of db.prepare('select payload from spaces').iterate()){
- const w=JSON.parse(row.payload), member=w.members.find(m=>m.phone===phone)
+ for(const w of await spaces.all()){
+ const member=w.members.find(m=>m.phone===phone)
  if(!member)continue
  if(member.pending){data.invites.push({id:w.id,name:w.name,role:member.role});continue}
  w.role=member.role
@@ -49,7 +51,7 @@ export function api({path=':memory:',send=createDelivery(),ttl=300000,metaConfig
  }
  return data
  }
- const store=w=>db.prepare('insert or replace into spaces values(?,?)').run(w.id,JSON.stringify(w))
+ const store=w=>spaces.put(w)
  async function run(route,p,req){
  const address=req.socket.remoteAddress
  if(route==='otp'){
@@ -79,7 +81,7 @@ export function api({path=':memory:',send=createDelivery(),ttl=300000,metaConfig
  otp.delete(p.phone)
  const token=randomBytes(32).toString('hex')
  db.prepare('insert into sessions values (?,?,?)').run(hash(token),p.phone,now()+30*86400000)
- return {token,...list(p.phone)}
+ return {token,...await list(p.phone)}
  }
  const id=hash((req.headers.authorization||'').replace(/^Bearer /,''))
  const phone=db.prepare('select phone from sessions where id=? and expires>?').get(id,now())?.phone
@@ -89,9 +91,9 @@ export function api({path=':memory:',send=createDelivery(),ttl=300000,metaConfig
  if(route==='profile'){
  const name=title(p.name)
  db.prepare('insert or replace into users values(?,?)').run(phone,name)
- for(const w of db.prepare('select payload from spaces').all().map(r=>JSON.parse(r.payload))){
+ for(const w of await spaces.all()){
  const m=w.members.find(v=>v.phone===phone&&!v.pending)
- if(m){m.name=name;w.rev++;store(w)}
+ if(m){m.name=name;w.rev++;await store(w)}
  }
  return list(phone)
  }
@@ -99,12 +101,12 @@ export function api({path=':memory:',send=createDelivery(),ttl=300000,metaConfig
  check(name)
  if(route==='create'){
  const w={id:randomUUID(),rev:1,name:title(p.name),members:[{name,phone,role:'owner',pending:false}],accounts:[],chats:[],events:[],posts:[],media:[]}
- store(w)
- return {...list(phone),selected:w.id}
+ await store(w)
+ return {...await list(phone),selected:w.id}
  }
- const record=typeof p.id==='string'&&db.prepare('select payload from spaces where id=?').get(p.id)
+ const record=typeof p.id==='string'&&await spaces.get(p.id)
  check(record,403,'denied')
- const w=JSON.parse(record.payload), me=w.members.find(m=>m.phone===phone)
+ const w=record, me=w.members.find(m=>m.phone===phone)
  check(me,403,'denied')
  if(route==='accept'||route==='decline'){
  check(me.pending,403,'denied')
@@ -144,8 +146,8 @@ export function api({path=':memory:',send=createDelivery(),ttl=300000,metaConfig
  }
  }
  }
- w.rev++;store(w)
- return {...list(phone),...(route==='accept'?{selected:w.id}:{})}
+ w.rev++;await store(w)
+ return {...await list(phone),...(route==='accept'?{selected:w.id}:{})}
  }
  const server=createServer(async(req,res)=>{
  res.setHeader('X-Content-Type-Options','nosniff')
@@ -166,7 +168,7 @@ export function api({path=':memory:',send=createDelivery(),ttl=300000,metaConfig
     for await(const chunk of req){length+=chunk.length;check(length<=8192,413,'large');chunks.push(chunk)}
     const form=new URLSearchParams(Buffer.concat(chunks).toString('utf8'))
     let result
-    try{result=meta.select({state:form.get('state')||'',accountId:form.get('account')||'',store})}
+    try{result=await meta.select({state:form.get('state')||'',accountId:form.get('account')||'',store,getWorkspace:id=>spaces.get(id)})}
     catch(error){
      const message=error.message==='meta_expired'?'انتهت محاولة الربط. ارجع للتطبيق وابدأ من جديد.':'تعذر حفظ الحساب المختار. ارجع للتطبيق وحاول مرة أخرى.'
      result={status:error.message==='meta_expired'?400:500,html:meta.messagePage('لم يكتمل الربط',message)}
@@ -208,5 +210,5 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
  }
  const send=createDelivery({file:envPath,local})
  const path=resolve(import.meta.dirname,database)
- api({path,send,metaConfig:{...settings,...process.env}}).listen(port,host,()=>console.log(`Nasaq listening on ${host}:${port}`))
+ api({path,send,databaseUrl:process.env.DATABASE_URL??settings.DATABASE_URL,metaConfig:{...settings,...process.env}}).listen(port,host,()=>console.log(`Nasaq listening on ${host}:${port}`))
 }
