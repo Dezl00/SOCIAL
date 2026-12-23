@@ -122,12 +122,37 @@ export function api({path=':memory:',send=createDelivery(),ttl=300000,metaConfig
    rate('meta'+phone,10)
    return meta.start({phone,sessionId:id,space:w,platform:p.platform})
   }
- if(route==='draft'){
+ if(route==='disconnect'){
+ check(admin,403,'denied')
+ check(typeof p.accountId==='string'&&p.accountId.trim().length>0,400,'invalid')
+ const acc=(w.accounts||[]).find(a=>a.id===p.accountId)
+ check(acc,404,'missing')
+ acc.active=false
+ if(acc.type&&acc.remoteId)db.prepare('DELETE FROM social_credentials WHERE space_id=? AND platform=? AND account_id=?').run(w.id,acc.type,acc.remoteId)
+ }else if(route==='chat_update'){
+ check(typeof p.chatId==='string'&&p.chatId.length>0,400,'invalid')
+ const chat=(w.chats||[]).find(c=>c.id===p.chatId)
+ check(chat,404,'missing')
+ const hasUnread=typeof p.unread==='boolean',hasDone=typeof p.done==='boolean'
+ check(hasUnread||hasDone,400,'invalid')
+ if(hasDone){check(admin||['editor','support'].includes(me.role),403,'denied');chat.done=p.done}
+ if(hasUnread)chat.unread=p.unread
+ }else if(route==='draft'){
  check(admin||me.role==='editor',403,'denied')
+ check(Array.isArray(p.posts)&&p.posts.length<=300)
  // Only drafts can be committed until a provider confirms an external ID.
- check(Array.isArray(p.posts)&&p.posts.length<=300 && p.posts.every(post=>post && typeof post.id==='string'&&typeof post.text==='string'&&post.text.length<=10000&&Number.isFinite(Date.parse(post.date))&&post.dest&&Object.values(post.dest).every(s=>s==='draft'||s==='deleted')))
+ const isLocalDraft=post=>post && typeof post.id==='string'&&typeof post.text==='string'&&post.text.length<=10000&&Number.isFinite(Date.parse(post.date))&&post.dest&&typeof post.dest==='object'&&Object.values(post.dest).every(s=>s==='draft'||s==='deleted')
+ const serverPosts=(Array.isArray(w.posts)?w.posts:[]).filter(post=>!isLocalDraft(post))
+ const serverIds=new Set(serverPosts.map(post=>post.id))
+ const incomingDrafts=[]
+ for(const post of p.posts){
+ check(post&&typeof post.id==='string',400,'invalid')
+ if(serverIds.has(post.id))continue
+ check(isLocalDraft(post),400,'invalid')
+ incomingDrafts.push({id:post.id,text:post.text,date:post.date,asset:typeof post.asset==='string'?post.asset:null,dest:{local:post.dest.local==='deleted'?'deleted':'draft'},versions:{}})
+ }
  check(Array.isArray(p.media)&&p.media.every(m=>m&&typeof m.id==='string'&&typeof m.src==='string'&&/^data:image\/(jpeg|png|webp);base64,[a-zA-Z0-9+/=]+$/.test(m.src)&&typeof m.folder==='string'&&typeof m.name==='string'))
- w.posts=p.posts.map(post=>({id:post.id,text:post.text,date:post.date,asset:typeof post.asset==='string'?post.asset:null,dest:{local:post.dest.local==='deleted'?'deleted':'draft'},versions:{}}))
+ w.posts=[...serverPosts,...incomingDrafts]
  w.media=p.media
  }else{
  check(admin,403,'denied')

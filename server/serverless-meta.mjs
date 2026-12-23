@@ -483,13 +483,15 @@ export function createServerlessMetaHandler({
           }
         }
         const platforms = [...new Set(accounts.map(a => a.type))]
-        for (const platform of platforms) {
-          await sql`DELETE FROM social_credentials WHERE space_id = ${workspace.id} AND platform = ${platform}`
-        }
         workspace.accounts = Array.isArray(workspace.accounts)
           ? workspace.accounts.filter(a => !platforms.includes(a.type))
           : []
         workspace.accounts.push(...accounts)
+        workspace.rev++
+        await spaces.put(workspace)
+        for (const platform of platforms) {
+          await sql`DELETE FROM social_credentials WHERE space_id = ${workspace.id} AND platform = ${platform}`
+        }
         for (const account of accounts) {
           await sql`
             INSERT INTO social_credentials (space_id, platform, account_id, cipher, expires)
@@ -498,8 +500,6 @@ export function createServerlessMetaHandler({
             SET cipher = EXCLUDED.cipher, expires = EXCLUDED.expires
           `
         }
-        workspace.rev++
-        await spaces.put(workspace)
         await sql`DELETE FROM meta_flows WHERE state_hash = ${stateHash}`
         return sendHtml(res, 200, messagePage('تم الربط بنجاح', 'اتصل الحساب. ارجع إلى نسق لمتابعة إعداد مساحة الشركة.', '/?meta=connected', true))
       } catch (error) {

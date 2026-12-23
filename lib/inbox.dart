@@ -131,8 +131,17 @@ class _InboxState extends State<Inbox> {
 }
 
 void conversation(RowData c) {
-  c['unread'] = false;
-  app.changed();
+  final wasUnread = c['unread'] == true;
+  if (wasUnread) {
+    if (app.demo) {
+      c['unread'] = false;
+      app.changed();
+    } else {
+      c['unread'] = false;
+      app.emit();
+      unawaited(app.call('chat_update', {'chatId': c['id'], 'unread': false}));
+    }
+  }
   final reply = TextEditingController();
   final comment = c['comment'] == true;
   panel(c['name'], (ctx, set) {
@@ -173,16 +182,25 @@ void conversation(RowData c) {
                   : tr('رسالة خاصة', 'Private message'),
             ),
           ),
-          link(
-            c['done']
-                ? tr('إعادة فتح', 'Reopen')
-                : tr('إغلاق المحادثة', 'Resolve'),
-            () {
-              c['done'] = !c['done'];
-              app.changed();
-              closePanel(ctx);
-            },
-          ),
+          if (app.can('reply'))
+            link(
+              c['done']
+                  ? tr('إعادة فتح', 'Reopen')
+                  : tr('إغلاق المحادثة', 'Resolve'),
+              () async {
+                if (app.demo) {
+                  c['done'] = !c['done'];
+                  app.changed();
+                  closePanel(ctx);
+                } else {
+                  final ok = await app.call('chat_update', {
+                    'chatId': c['id'],
+                    'done': !c['done'],
+                  });
+                  if (ok && ctx.mounted) closePanel(ctx);
+                }
+              },
+            ),
         ],
       ),
       const Divider(),

@@ -246,7 +246,9 @@ export function createServerlessApi({
         const secret = env.META_APP_SECRET?.trim()
         const keyHex = env.SOCIAL_TOKEN_ENCRYPTION_KEY?.trim()
         const version = env.META_GRAPH_API_VERSION?.trim() || 'v27.0'
-        const redirect = env.META_REDIRECT_URI?.trim()
+        const host = req.headers?.host
+        const defaultRedirect = host ? `https://${host}/meta/callback` : ''
+        const redirect = env.META_REDIRECT_URI?.trim() || defaultRedirect
         if (!appId || !secret || !keyHex || !redirect || !/^v\d+\.0$/.test(version)) {
           throw new Error('meta_config')
         }
@@ -271,18 +273,36 @@ export function createServerlessApi({
         url.searchParams.set('state', state)
         url.searchParams.set('scope', p.platform === 'instagram'
           ? 'instagram_business_basic,instagram_business_content_publishing'
-          : 'pages_show_list,pages_read_engagement,pages_manage_posts,instagram_basic,instagram_content_publish')
+          : 'pages_show_list,pages_read_engagement,pages_manage_posts,pages_manage_engagement,pages_messaging,instagram_basic,instagram_content_publish')
         return { authorizationUrl: url.href, redirectUri: redirectUrl.href, expiresIn: 600 }
       }
 
-      if (route === 'publish') {
+      if (route === 'disconnect') {
+        check(admin, 403, 'denied')
+        check(typeof p.accountId === 'string' && p.accountId.trim().length > 0, 400, 'invalid')
+        const acc = (w.accounts || []).find(a => a.id === p.accountId)
+        check(acc, 404, 'missing')
+        acc.active = false
+        if (acc.type && acc.remoteId) {
+          await sql`
+            DELETE FROM social_credentials
+            WHERE space_id = ${w.id} AND platform = ${acc.type} AND account_id = ${acc.remoteId}
+          `
+        }
+      } else if (route === 'publish') {
         check(admin || me.role === 'editor', 403, 'denied')
         check(typeof p.text === 'string' && p.text.trim().length > 0 && p.text.length <= 10000)
         check(Array.isArray(p.accountIds) && p.accountIds.length > 0 && p.accountIds.length <= 20)
         const version = env.META_GRAPH_API_VERSION?.trim() || 'v27.0'
         const message = p.text.trim()
-        const scheduledMs = p.scheduledTime ? Date.parse(p.scheduledTime) : NaN
-        const isScheduled = Number.isFinite(scheduledMs) && scheduledMs > now() + 600000
+        let isScheduled = false
+        let scheduledMs = NaN
+        if (p.scheduledTime !== undefined && p.scheduledTime !== null && p.scheduledTime !== '') {
+          scheduledMs = Date.parse(p.scheduledTime)
+          check(Number.isFinite(scheduledMs), 400, 'invalid')
+          check(scheduledMs > now() + 600000, 400, 'schedule_too_soon')
+          isScheduled = true
+        }
         const dest = {}
         const externalIds = {}
 
@@ -329,15 +349,22 @@ export function createServerlessApi({
         const fbAccounts = (w.accounts || []).filter(a => a.active && a.provider === 'meta' && a.type === 'facebook' && a.remoteId)
         const prevById = new Map((w.chats || []).map(c => [c.id, c]))
         const synced = []
+        let attemptedCalls = 0
+        let failedCalls = 0
+        const syncWarnings = []
 
         for (const acc of fbAccounts) {
           const credRows = await sql`
             SELECT cipher FROM social_credentials
             WHERE space_id = ${w.id} AND platform = ${acc.type} AND account_id = ${acc.remoteId}
           `
-          if (!credRows.length) continue
+          if (!credRows.length) {
+            syncWarnings.push(`${acc.id}:missing_credentials`)
+            continue
+          }
           const accessToken = openCipher(credRows[0].cipher, env.SOCIAL_TOKEN_ENCRYPTION_KEY)
 
+          attemptedCalls++
           try {
             const postsUrl = new URL(`https://graph.facebook.com/${version}/${acc.remoteId}/published_posts`)
             postsUrl.searchParams.set('fields', 'id,message,comments.limit(20){id,from,message,created_time}')
@@ -365,9 +392,16 @@ export function createServerlessApi({
                   })
                 }
               }
+            } else {
+              failedCalls++
+              syncWarnings.push(`${acc.id}:comments_failed`)
             }
-          } catch {}
+          } catch {
+            failedCalls++
+            syncWarnings.push(`${acc.id}:comments_failed`)
+          }
 
+          attemptedCalls++
           try {
             const convUrl = new URL(`https://graph.facebook.com/${version}/${acc.remoteId}/conversations`)
             convUrl.searchParams.set('fields', 'id,participants,messages.limit(15){id,from,message,created_time}')
@@ -401,13 +435,40 @@ export function createServerlessApi({
                   messages: msgs,
                 })
               }
+            } else {
+              failedCalls++
+              syncWarnings.push(`${acc.id}:messages_failed`)
             }
-          } catch {}
+          } catch {
+            failedCalls++
+            syncWarnings.push(`${acc.id}:messages_failed`)
+          }
+        }
+
+        if (attemptedCalls > 0 && failedCalls === attemptedCalls) {
+          fail(502, 'sync_failed')
         }
 
         const syncedIds = new Set(synced.map(c => c.id))
         const remaining = (w.chats || []).filter(c => !syncedIds.has(c.id))
         w.chats = [...synced, ...remaining]
+        w.rev++
+        await store(w)
+        return { ...await list(phone), ...(syncWarnings.length ? { warnings: syncWarnings } : {}) }
+      } else if (route === 'chat_update') {
+        check(typeof p.chatId === 'string' && p.chatId.length > 0, 400, 'invalid')
+        const chat = (w.chats || []).find(c => c.id === p.chatId)
+        check(chat, 404, 'missing')
+        const hasUnread = typeof p.unread === 'boolean'
+        const hasDone = typeof p.done === 'boolean'
+        check(hasUnread || hasDone, 400, 'invalid')
+        if (hasDone) {
+          check(admin || ['editor', 'support'].includes(me.role), 403, 'denied')
+          chat.done = p.done
+        }
+        if (hasUnread) {
+          chat.unread = p.unread
+        }
       } else if (route === 'reply') {
         check(admin || ['editor', 'support'].includes(me.role), 403, 'denied')
         check(typeof p.chatId === 'string' && typeof p.text === 'string' && p.text.trim().length > 0 && p.text.length <= 5000)
@@ -452,19 +513,33 @@ export function createServerlessApi({
         chat.done = false
       } else if (route === 'draft') {
         check(admin || me.role === 'editor', 403, 'denied')
-        check(
-          Array.isArray(p.posts) &&
-          p.posts.length <= 300 &&
-          p.posts.every(post =>
-            post &&
-            typeof post.id === 'string' &&
-            typeof post.text === 'string' &&
-            post.text.length <= 10000 &&
-            Number.isFinite(Date.parse(post.date)) &&
-            post.dest &&
-            Object.values(post.dest).every(s => s === 'draft' || s === 'deleted')
-          )
-        )
+        check(Array.isArray(p.posts) && p.posts.length <= 300)
+        // Only drafts can be modified here; server-published/scheduled posts are always preserved.
+        const isLocalDraft = post =>
+          post &&
+          typeof post.id === 'string' &&
+          typeof post.text === 'string' &&
+          post.text.length <= 10000 &&
+          Number.isFinite(Date.parse(post.date)) &&
+          post.dest &&
+          typeof post.dest === 'object' &&
+          Object.values(post.dest).every(s => s === 'draft' || s === 'deleted')
+        const serverPosts = (Array.isArray(w.posts) ? w.posts : []).filter(post => !isLocalDraft(post))
+        const serverIds = new Set(serverPosts.map(post => post.id))
+        const incomingDrafts = []
+        for (const post of p.posts) {
+          check(post && typeof post.id === 'string', 400, 'invalid')
+          if (serverIds.has(post.id)) continue
+          check(isLocalDraft(post), 400, 'invalid')
+          incomingDrafts.push({
+            id: post.id,
+            text: post.text,
+            date: post.date,
+            asset: typeof post.asset === 'string' ? post.asset : null,
+            dest: { local: post.dest.local === 'deleted' ? 'deleted' : 'draft' },
+            versions: {},
+          })
+        }
         check(
           Array.isArray(p.media) &&
           p.media.every(m =>
@@ -476,14 +551,7 @@ export function createServerlessApi({
             typeof m.name === 'string'
           )
         )
-        w.posts = p.posts.map(post => ({
-          id: post.id,
-          text: post.text,
-          date: post.date,
-          asset: typeof post.asset === 'string' ? post.asset : null,
-          dest: { local: post.dest.local === 'deleted' ? 'deleted' : 'draft' },
-          versions: {},
-        }))
+        w.posts = [...serverPosts, ...incomingDrafts]
         w.media = p.media
       } else {
         check(admin, 403, 'denied')

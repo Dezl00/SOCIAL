@@ -45,7 +45,7 @@ export class MetaOAuth {
   url.searchParams.set('state',state)
   url.searchParams.set('scope',platform==='instagram'
     ?'instagram_business_basic,instagram_business_content_publishing'
-    :'pages_show_list,pages_read_engagement,pages_manage_posts,instagram_basic,instagram_content_publish')
+    :'pages_show_list,pages_read_engagement,pages_manage_posts,pages_manage_engagement,pages_messaging,instagram_basic,instagram_content_publish')
   return {authorizationUrl:url.href,redirectUri:c.redirect,expiresIn:600}
  }
  async getJson(url,options) {

@@ -161,7 +161,19 @@ class Store extends ChangeNotifier {
           ))
         sync();
     });
-    if (signed && !locked) sync();
+    if (signed && !locked) {
+      if (kIsWeb && !demo && Uri.base.queryParameters['meta'] == 'connected') {
+        page = 6;
+        emit();
+        sync().then((_) {
+          toast(
+            tr('تم ربط الحساب بنجاح', 'Account connected successfully'),
+          );
+        });
+      } else {
+        sync();
+      }
+    }
   }
 
   void enterDemo() {
@@ -268,6 +280,16 @@ class Store extends ChangeNotifier {
         pendingId = '';
         conflict = false;
         await persist();
+        if (route == 'inbox_sync' &&
+            d['warnings'] is List &&
+            (d['warnings'] as List).isNotEmpty) {
+          toast(
+            tr(
+              'تعذّر تحديث بعض الرسائل أو التعليقات. تحقق من صلاحيات الصفحة.',
+              'Some messages or comments could not sync. Check Page permissions.',
+            ),
+          );
+        }
       }
       return true;
     } catch (e) {
@@ -309,6 +331,14 @@ class Store extends ChangeNotifier {
         'publish_failed' => tr(
           'تعذّر النشر على المنصة. تأكد من صلاحيات الصفحة ثم أعد المحاولة.',
           'Could not publish to the platform. Check page permissions and try again.',
+        ),
+        'schedule_too_soon' => tr(
+          'اختر موعدًا بعد 10 دقائق على الأقل',
+          'Select a time at least 10 minutes from now',
+        ),
+        'sync_failed' => tr(
+          'تعذّر تحديث الوارد من فيسبوك. تحقق من صلاحيات الصفحة أو أعد ربط الحساب.',
+          'Could not sync inbox from Facebook. Check Page permissions or reconnect.',
         ),
         'invalid' => tr('راجع البيانات المدخلة', 'Check your input'),
         _ => tr('تعذّر الاتصال بالخادم', 'Could not reach the server'),

@@ -10,6 +10,14 @@ function getHandler() {
 }
 
 export default async function handler(req, res) {
-  const metaHandler = await getHandler()
-  return metaHandler(req, res)
+  try {
+    const metaHandler = await getHandler()
+    return await metaHandler(req, res)
+  } catch (error) {
+    res.setHeader('X-Content-Type-Options', 'nosniff')
+    res.setHeader('Cache-Control', 'no-store')
+    res.setHeader('Content-Type', 'application/json')
+    res.statusCode = error.message === 'DATABASE_URL is required' ? 503 : 500
+    res.end(JSON.stringify({ error: error.message === 'DATABASE_URL is required' ? 'provider' : 'internal' }))
+  }
 }

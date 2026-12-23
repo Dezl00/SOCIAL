@@ -103,6 +103,7 @@ Future<void> connectMeta(String platform) async {
     );
     return;
   }
+  if (app.working) return;
   try {
     final result = await app.request('meta_start', {
       'id': app.w['id'],
@@ -125,6 +126,9 @@ Future<void> connectMeta(String platform) async {
     }
   } catch (error) {
     final code = error.toString();
+    if (code == 'expired') {
+      await app.logout(remote: false);
+    }
     toast(switch (code) {
       'meta_config' => tr(
         'إعدادات Meta غير مكتملة على الخادم.',
@@ -175,15 +179,24 @@ void manageAccount(RowData a) {
               'Existing posts stay intact. New deliveries will stop.',
             ),
           )) {
-            a['active'] = false;
-            app.changed();
-            closePanel(ctx);
+            if (app.demo) {
+              a['active'] = false;
+              app.changed();
+              if (ctx.mounted) closePanel(ctx);
+            } else {
+              final ok = await app.call('disconnect', {'accountId': a['id']});
+              if (ok && ctx.mounted) closePanel(ctx);
+            }
           }
         }, danger: true)
       else
         btn(tr('إعادة الربط', 'Reconnect'), () {
           closePanel(ctx);
-          wizard(a['type'], existing: a);
+          if (!app.demo && (a['type'] == 'facebook' || a['type'] == 'instagram')) {
+            unawaited(connectMeta(a['type']));
+          } else {
+            wizard(a['type'], existing: a);
+          }
         }, primary: true),
     ]),
   );

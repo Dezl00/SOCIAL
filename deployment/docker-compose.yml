@@ -14,6 +14,12 @@ services:
       WHYSMS_SENDER_ID: ${WHYSMS_SENDER_ID:?Set the approved sender ID in the host secrets store}
       WHYSMS_OTP_TEMPLATE: ${WHYSMS_OTP_TEMPLATE:-رمز التحقق الخاص بك هو {code}. صالح لمدة 5 دقائق. لا تشاركه مع أحد.}
       WHYSMS_DLT_TEMPLATE_ID: ${WHYSMS_DLT_TEMPLATE_ID:-}
+      DATABASE_URL: ${DATABASE_URL:-}
+      META_APP_ID: ${META_APP_ID:-}
+      META_APP_SECRET: ${META_APP_SECRET:-}
+      META_GRAPH_API_VERSION: ${META_GRAPH_API_VERSION:-v27.0}
+      META_REDIRECT_URI: ${META_REDIRECT_URI:-}
+      SOCIAL_TOKEN_ENCRYPTION_KEY: ${SOCIAL_TOKEN_ENCRYPTION_KEY:-}
     ports:
       - "127.0.0.1:4173:4173"
     volumes:

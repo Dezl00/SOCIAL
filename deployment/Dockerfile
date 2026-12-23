@@ -7,6 +7,8 @@ ENV NODE_ENV=production \
     LOCAL_OTP=0 \
     DATABASE_PATH=/data/nasaq.sqlite
 
+COPY package.json ./
+RUN npm install --omit=dev --no-audit --no-fund
 COPY server/ ./server/
 COPY build/web/ ./build/web/
 

@@ -110,8 +110,14 @@ class _ComposeState extends State<Compose> {
           return;
         }
         if (state == 'scheduled' &&
-            (due == null || !due!.isAfter(DateTime.now()))) {
-          warn(tr('اختر موعدًا في المستقبل', 'Select a future time'));
+            (due == null ||
+                !due!.isAfter(DateTime.now().add(const Duration(minutes: 10))))) {
+          warn(
+            tr(
+              'اختر موعدًا بعد 10 دقائق على الأقل',
+              'Select a time at least 10 minutes from now',
+            ),
+          );
           return;
         }
         final ok = await app.call('publish', {
